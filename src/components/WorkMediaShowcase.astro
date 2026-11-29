@@ -1,0 +1,429 @@
+---
+import { withBase } from "../lib/paths";
+
+interface VideoMedia {
+  src: string;
+  poster?: string;
+  title?: string;
+  caption?: string;
+}
+
+interface SlideItem {
+  src: string;
+  alt: string;
+  caption?: string;
+}
+
+interface Props {
+  video?: VideoMedia;
+  slides?: {
+    title?: string;
+    items: SlideItem[];
+  };
+}
+
+const { video, slides } = Astro.props;
+const slideItems = slides?.items ?? [];
+---
+
+{(video || slideItems.length > 0) && (
+  <div class="media-showcase">
+    {video && (
+      <section class="media-sheet" aria-label={video.title ?? "紹介動画"}>
+        <div class="media-sheet-head">
+          <div>
+            <p class="eyebrow">Trailer</p>
+            <h2>{video.title ?? "紹介映像"}</h2>
+          </div>
+        </div>
+        <div class="video-frame">
+          <video
+            controls
+            playsinline
+            preload="metadata"
+            poster={video.poster ? withBase(video.poster) : undefined}
+          >
+            <source src={withBase(video.src)} type="video/mp4" />
+            お使いのブラウザは動画再生に対応していません。
+          </video>
+        </div>
+        {video.caption && <p class="media-caption">{video.caption}</p>}
+      </section>
+    )}
+
+    {slideItems.length > 0 && (
+      <section class="media-sheet slide-viewer" data-slide-viewer aria-label={slides?.title ?? "発表スライド"}>
+        <div class="media-sheet-head">
+          <div>
+            <p class="eyebrow">Presentation</p>
+            <h2>{slides?.title ?? "発表スライド"}</h2>
+          </div>
+          <div class="slide-controls">
+            <button type="button" class="button ghost slide-btn" data-slide-prev aria-label="前のスライド">
+              ← 前へ
+            </button>
+            <span class="slide-counter" data-slide-counter aria-live="polite">
+              1 / {slideItems.length}
+            </span>
+            <button type="button" class="button ghost slide-btn" data-slide-next aria-label="次のスライド">
+              次へ →
+            </button>
+            <button type="button" class="button ghost slide-btn" data-slide-expand aria-label="スライドを拡大表示">
+              拡大
+            </button>
+          </div>
+        </div>
+
+        <div class="slide-stage" tabindex="0" data-slide-stage>
+          {slideItems.map((slide, index) => (
+            <figure
+              class={`slide-frame ${index === 0 ? "is-active" : ""}`}
+              data-slide-panel={index}
+              hidden={index !== 0}
+            >
+              <img
+                src={withBase(slide.src)}
+                alt={slide.alt}
+                loading={index === 0 ? "eager" : "lazy"}
+                decoding="async"
+              />
+            </figure>
+          ))}
+        </div>
+
+        <p class="media-caption" data-slide-caption>
+          {slideItems[0]?.caption ?? slideItems[0]?.alt}
+        </p>
+
+        <div class="slide-thumbs" role="tablist" aria-label="スライド一覧">
+          {slideItems.map((slide, index) => (
+            <button
+              type="button"
+              class={`slide-thumb ${index === 0 ? "is-active" : ""}`}
+              data-slide-thumb={index}
+              role="tab"
+              aria-selected={index === 0 ? "true" : "false"}
+              aria-label={`スライド ${index + 1}: ${slide.alt}`}
+            >
+              <img src={withBase(slide.src)} alt="" loading="lazy" decoding="async" />
+              <span>{index + 1}</span>
+            </button>
+          ))}
+        </div>
+
+        <dialog class="slide-dialog" data-slide-dialog aria-label="スライド拡大表示">
+          <div class="slide-dialog-bar">
+            <span class="slide-counter" data-dialog-counter>1 / {slideItems.length}</span>
+            <div class="slide-dialog-actions">
+              <button type="button" class="button ghost slide-btn" data-dialog-prev>← 前へ</button>
+              <button type="button" class="button ghost slide-btn" data-dialog-next>次へ →</button>
+              <button type="button" class="button primary slide-btn" data-dialog-close>閉じる</button>
+            </div>
+          </div>
+          <div class="slide-dialog-body">
+            <img src={withBase(slideItems[0].src)} alt={slideItems[0].alt} data-dialog-img />
+            <p class="media-caption" data-dialog-caption>{slideItems[0]?.caption ?? slideItems[0]?.alt}</p>
+          </div>
+        </dialog>
+
+        <script
+          is:inline
+          type="application/json"
+          data-slide-meta
+          set:html={JSON.stringify(
+            slideItems.map((item) => ({
+              src: withBase(item.src),
+              alt: item.alt,
+              caption: item.caption ?? item.alt
+            }))
+          )}
+        />
+      </section>
+    )}
+  </div>
+)}
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-slide-viewer]").forEach((viewer) => {
+    const metaNode = viewer.querySelector<HTMLScriptElement>("[data-slide-meta]");
+    if (!metaNode) return;
+    const slides = JSON.parse(metaNode.textContent || "[]") as Array<{
+      src: string;
+      alt: string;
+      caption: string;
+    }>;
+    if (!slides.length) return;
+
+    let current = 0;
+    const panels = Array.from(viewer.querySelectorAll<HTMLElement>("[data-slide-panel]"));
+    const thumbs = Array.from(viewer.querySelectorAll<HTMLButtonElement>("[data-slide-thumb]"));
+    const counter = viewer.querySelector<HTMLElement>("[data-slide-counter]");
+    const captionEl = viewer.querySelector<HTMLElement>("[data-slide-caption]");
+    const prevBtn = viewer.querySelector<HTMLButtonElement>("[data-slide-prev]");
+    const nextBtn = viewer.querySelector<HTMLButtonElement>("[data-slide-next]");
+    const expandBtn = viewer.querySelector<HTMLButtonElement>("[data-slide-expand]");
+    const stage = viewer.querySelector<HTMLElement>("[data-slide-stage]");
+
+    const dialog = viewer.querySelector<HTMLDialogElement>("[data-slide-dialog]");
+    const dialogImg = viewer.querySelector<HTMLImageElement>("[data-dialog-img]");
+    const dialogCounter = viewer.querySelector<HTMLElement>("[data-dialog-counter]");
+    const dialogCaption = viewer.querySelector<HTMLElement>("[data-dialog-caption]");
+    const dialogPrev = viewer.querySelector<HTMLButtonElement>("[data-dialog-prev]");
+    const dialogNext = viewer.querySelector<HTMLButtonElement>("[data-dialog-next]");
+    const dialogClose = viewer.querySelector<HTMLButtonElement>("[data-dialog-close]");
+
+    const render = (nextIndex: number) => {
+      current = (nextIndex + slides.length) % slides.length;
+      panels.forEach((panel, i) => {
+        const active = i === current;
+        panel.hidden = !active;
+        panel.classList.toggle("is-active", active);
+      });
+      thumbs.forEach((thumb, i) => {
+        const active = i === current;
+        thumb.classList.toggle("is-active", active);
+        thumb.setAttribute("aria-selected", active ? "true" : "false");
+      });
+      const label = `${current + 1} / ${slides.length}`;
+      if (counter) counter.textContent = label;
+      if (captionEl) captionEl.textContent = slides[current].caption;
+      if (dialogImg) {
+        dialogImg.src = slides[current].src;
+        dialogImg.alt = slides[current].alt;
+      }
+      if (dialogCounter) dialogCounter.textContent = label;
+      if (dialogCaption) dialogCaption.textContent = slides[current].caption;
+    };
+
+    prevBtn?.addEventListener("click", () => render(current - 1));
+    nextBtn?.addEventListener("click", () => render(current + 1));
+    thumbs.forEach((thumb, i) => thumb.addEventListener("click", () => render(i)));
+
+    stage?.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        render(current - 1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        render(current + 1);
+      }
+    });
+
+    expandBtn?.addEventListener("click", () => {
+      render(current);
+      dialog?.showModal();
+    });
+    dialogPrev?.addEventListener("click", () => render(current - 1));
+    dialogNext?.addEventListener("click", () => render(current + 1));
+    dialogClose?.addEventListener("click", () => dialog?.close());
+    dialog?.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  });
+</script>
+
+<style>
+  .media-showcase {
+    display: grid;
+    gap: 22px;
+  }
+
+  .media-sheet {
+    position: relative;
+    display: grid;
+    gap: 14px;
+    padding: 28px 20px 18px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+
+  .media-sheet::before {
+    content: "";
+    position: absolute;
+    top: 10px;
+    left: 20px;
+    width: 44px;
+    height: 12px;
+    background: var(--tape-intern-bg);
+    border: 1px solid var(--tape-intern-border);
+    transform: rotate(-3deg);
+  }
+
+  .media-sheet-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px 16px;
+  }
+
+  .media-sheet-head h2 {
+    margin-top: 2px;
+    font-size: 1.1rem;
+  }
+
+  .video-frame,
+  .slide-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    background: #111827;
+    border: 1px solid var(--line);
+    overflow: hidden;
+  }
+
+  .video-frame video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .slide-stage:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--focus-ring);
+  }
+
+  .slide-frame {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .slide-frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .slide-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .slide-btn {
+    padding: 6px 10px;
+    font-size: 0.8rem;
+  }
+
+  .slide-counter {
+    min-width: 3.8em;
+    text-align: center;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--cover);
+  }
+
+  .media-caption {
+    color: var(--muted);
+    font-size: 0.84rem;
+    line-height: 1.65;
+  }
+
+  .slide-thumbs {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 8px;
+  }
+
+  .slide-thumb {
+    position: relative;
+    padding: 0;
+    border: 2px solid var(--line);
+    background: #111827;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    cursor: pointer;
+    opacity: 0.72;
+    transition: opacity 150ms ease, border-color 150ms ease, transform 150ms ease;
+  }
+
+  .slide-thumb:hover {
+    opacity: 0.95;
+    transform: translateY(-1px);
+  }
+
+  .slide-thumb.is-active {
+    opacity: 1;
+    border-color: var(--cover);
+    box-shadow: 0 0 0 2px var(--focus-ring);
+  }
+
+  .slide-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .slide-thumb span {
+    position: absolute;
+    right: 4px;
+    bottom: 3px;
+    padding: 0 5px;
+    background: rgba(17, 24, 39, 0.82);
+    color: white;
+    font-size: 0.68rem;
+    line-height: 1.4;
+  }
+
+  .slide-dialog {
+    width: min(1040px, calc(100vw - 24px));
+    max-width: none;
+    padding: 16px;
+    border: 1px solid var(--line);
+    background: #fdfdfb;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.32);
+  }
+
+  .slide-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.68);
+  }
+
+  .slide-dialog-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .slide-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .slide-dialog-body {
+    display: grid;
+    gap: 10px;
+  }
+
+  .slide-dialog-body img {
+    display: block;
+    width: 100%;
+    max-height: 75vh;
+    object-fit: contain;
+    background: #111827;
+  }
+
+  @media (max-width: 640px) {
+    .media-sheet {
+      padding: 26px 12px 14px;
+    }
+
+    .slide-controls {
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    .slide-controls .button {
+      width: auto;
+    }
+  }
+</style>

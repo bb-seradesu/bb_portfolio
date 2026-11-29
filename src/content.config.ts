@@ -24,7 +24,23 @@ const posts = defineCollection({
     collaboration: z.string().optional(),
     constraints: z.array(z.string()).default([]),
     evidence: z.array(z.string()).default([]),
-    highlights: z.array(z.string()).default([])
+    highlights: z.array(z.string()).default([]),
+    media: z.object({
+      video: z.object({
+        src: z.string(),
+        poster: z.string().optional(),
+        title: z.string().optional(),
+        caption: z.string().optional()
+      }).optional(),
+      slides: z.object({
+        title: z.string().optional(),
+        items: z.array(z.object({
+          src: z.string(),
+          alt: z.string(),
+          caption: z.string().optional()
+        })).default([])
+      }).optional()
+    }).optional()
   })
 });
 

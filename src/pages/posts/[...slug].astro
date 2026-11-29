@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from "astro:content";
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import WorkMediaShowcase from "../../components/WorkMediaShowcase.astro";
 import { withBase } from "../../lib/paths";
 import { formatPostDate, getDisplayTagPath, getDisplayTags } from "../../lib/postMeta";
 
@@ -20,7 +21,7 @@ const { Content } = await render(post);
 <BaseLayout title={`${post.data.title} | Portfolio`} description={post.data.summary}>
   <article class="article-shell">
     <a class="text-link" href={withBase("/posts/")}>← 実績一覧へ戻る</a>
-    <header class="article-header article-hero">
+    <header class="article-header article-hero" data-kind={post.data.kind}>
       <div class="hero-meta">
         <p class="eyebrow">Article</p>
         <time datetime={post.data.publishedAt.toISOString()}>
@@ -39,10 +40,18 @@ const { Content } = await render(post);
     </header>
 
     <div class="article-body">
-      <section class="prose note-sheet">
-        <svg class="paper-clip" aria-hidden="true" width="22" height="54" viewBox="0 0 22 54"><path d="M15 16 V42 a5 5 0 0 1 -10 0 V9 a3.5 3.5 0 0 1 7 0 V38" /></svg>
-        <Content />
-      </section>
+      <div class="article-main">
+        {post.data.media && (
+          <WorkMediaShowcase
+            video={post.data.media.video}
+            slides={post.data.media.slides}
+          />
+        )}
+        <section class="prose note-sheet">
+          <svg class="paper-clip" aria-hidden="true" width="22" height="54" viewBox="0 0 22 54"><path d="M15 16 V42 a5 5 0 0 1 -10 0 V9 a3.5 3.5 0 0 1 7 0 V38" /></svg>
+          <Content />
+        </section>
+      </div>
       {(post.data.period || post.data.role || post.data.outcome || post.data.stack.length > 0) && (
         <dl class="memo-card">
           {post.data.period && (<><dt>期間</dt><dd>{post.data.period}</dd></>)}
@@ -71,9 +80,29 @@ const { Content } = await render(post);
       left: 18px;
       width: 40px;
       height: 12px;
-      background: var(--tape-writing-bg);
-      border: 1px solid var(--tape-writing-border);
+      background: var(--tape-bg, var(--tape-writing-bg));
+      border: 1px solid var(--tape-border, var(--tape-writing-border));
       transform: rotate(-4deg);
+    }
+
+    .article-hero[data-kind="intern"] {
+      --tape-bg: var(--tape-intern-bg);
+      --tape-border: var(--tape-intern-border);
+    }
+
+    .article-hero[data-kind="lab"] {
+      --tape-bg: var(--tape-lab-bg);
+      --tape-border: var(--tape-lab-border);
+    }
+
+    .article-hero[data-kind="project"] {
+      --tape-bg: var(--tape-project-bg);
+      --tape-border: var(--tape-project-border);
+    }
+
+    .article-hero[data-kind="writing"] {
+      --tape-bg: var(--tape-writing-bg);
+      --tape-border: var(--tape-writing-border);
     }
 
     .article-hero h1 {
@@ -94,6 +123,12 @@ const { Content } = await render(post);
       align-items: start;
       gap: 32px;
       padding-top: 8px;
+    }
+
+    .article-main {
+      display: grid;
+      gap: 24px;
+      min-width: 0;
     }
 
     .memo-card {
